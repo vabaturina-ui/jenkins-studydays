@@ -1,0 +1,20 @@
+pipeline {
+    agent { label 'linux-python' }
+    options { skipDefaultCheckout(); disableConcurrentBuilds() }
+    stages {
+        stage('Checkout') { steps { deleteDir(); checkout scm } }
+        stage('Dependencies') { steps { sh 'python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt' } }
+        stage('Tests') {
+            steps { sh '.venv/bin/python -m pytest -q --junitxml=results.xml' }
+            post { always { junit 'results.xml' } }
+        }
+        stage('Package') {
+            steps {
+                sh 'mkdir -p dist && tar -czf dist/studydays.tar.gz app.py calculator.py VERSION requirements.txt templates static'
+                archiveArtifacts artifacts: 'dist/studydays.tar.gz', fingerprint: true
+            }
+        }
+        stage('Deploy') { steps { sh 'mkdir -p /release/current && tar -xzf dist/studydays.tar.gz -C /release/current && touch /release/current/app.py' } }
+        stage('Smoke test') { steps { sh 'curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://deployment/health && curl -fsS http://deployment/ | grep -q LifeDays' } }
+    }
+}

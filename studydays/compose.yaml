@@ -1,0 +1,20 @@
+services:
+  controller:
+    build: ./infra
+    ports: ['8080:8080']
+    volumes: [jenkins_home:/var/jenkins_home]
+  agent:
+    build: ./infra/agent
+    environment:
+      JENKINS_URL: http://controller:8080
+      JENKINS_AGENT_NAME: linux-python
+      JENKINS_SECRET: ${JENKINS_SECRET:-unset}
+    volumes: [release:/release]
+    profiles: [agent]
+  deployment:
+    build: ./infra/deployment
+    ports: ['8000:80']
+    volumes: [release:/release:ro]
+volumes:
+  jenkins_home:
+  release:
